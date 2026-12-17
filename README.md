@@ -35,11 +35,44 @@ https://drive.google.com/file/d/1hoBrr4w2ntdrk8Q6h1zC7IbMDadSrooU/view?usp=shari
 
 | Service | Responsibility |
 |---------|----------------|
-| **User Service** | Registration, JWT authentication, roles, profile management |
-| **Donation Service** | Record donations (items/money), donation history, claim requests |
-| **NGO Service** | NGO profiles, verification documents, donation packages/bundles, logos |
-| **Admin Service** | Approve/reject NGOs and users, suspend/deactivate accounts, oversight |
-| **React Frontend** | Donor, NGO, and admin dashboards with role-based routes |
+| **User Service** | Registration with email OTP verification, JWT authentication, roles, profile management, transactional emails (Gmail SMTP) |
+| **Donation Service** | Money, bundle, and in-kind donations; Razorpay payments; claim requests; pickup scheduling with door OTP |
+| **NGO Service** | NGO profiles, verification documents, bundles, logos, encrypted payout bank details, item-claim no-show ban |
+| **Admin Service** | Approve/reject NGOs and users, suspend/deactivate accounts, clear NGO item-claim bans |
+| **React Frontend** | Donor, NGO, and admin dashboards with role-based routes and home pages |
+
+### Payments (Razorpay, test mode)
+
+- Money and support-bundle donations go through **Razorpay Checkout** (INR only, minimum ₹1)
+- Server creates the order, verifies the signature, and can re-sync status from Razorpay
+- Optional webhook: `POST /payments/webhook` (`payment.captured`, `order.paid`)
+- Donors can resume an unfinished payment from **My donations → Complete payment**
+- NGOs can save payout bank details (account number encrypted with AES-GCM). *Automatic settlement to NGOs is not built yet.*
+
+### Email OTP verification
+
+- New accounts receive a 6-digit OTP by email and must verify before logging in
+- OTP can be resent from the verify screen
+
+### In-kind item pickup workflow
+
+1. Donor records an **in-kind item** (no payment step). Items without a chosen NGO are visible to all approved NGOs.
+2. An NGO sends a **claim request**. The donor gets an email and offers **3 pickup dates**.
+3. The NGO picks one date. On pickup day the NGO generates a **6-digit pickup OTP**, which is emailed to the donor.
+4. The NGO enters the OTP the donor gives at the door. The item is marked **COLLECTED** and hidden from other NGOs.
+5. If the donor doesn't offer dates in time, or the NGO doesn't collect by the deadline, the claim is **released** automatically and the item reopens.
+
+### NGO no-show protection
+
+- Each pickup the NGO misses counts as a no-show
+- After **2 consecutive no-shows**, the NGO is blocked from claiming new in-kind items (money and bundles still work) and receives an email
+- A successful collection resets the streak; an admin can clear the ban
+
+### Donor & UI improvements
+
+- Donors can **withdraw** a pending gift or **remove** finished/withdrawn ones from their list
+- Users land on a role-specific home after login (donor, NGO, or admin)
+- Refreshed **Donate**, **My donations**, and **NGO claims** pages with color-coded status badges
 
 **Cross-cutting capabilities**
 
@@ -55,8 +88,9 @@ https://drive.google.com/file/d/1hoBrr4w2ntdrk8Q6h1zC7IbMDadSrooU/view?usp=shari
 
 | Layer | Technologies |
 |-------|--------------|
-| Backend | Java 17, Spring Boot 3.2, Spring Security, Spring Kafka, Spring Data JPA |
+| Backend | Java 17, Spring Boot 3.2, Spring Security, Spring Kafka, Spring Data JPA, Spring Mail |
 | Frontend | React 18, Vite, React Router |
+| Payments | Razorpay (test mode) |
 | Messaging | Apache Kafka |
 | Database | PostgreSQL 16 |
 | Containerization | Docker & Docker Compose |
@@ -89,7 +123,16 @@ flowchart LR
   AS --> PG4[(admin_service_db)]
 ```
 
-**Kafka topics (examples):** `ngo-save-request`, `ngo-status-events`, `claim-create-request`, `claim-request-approved`, `user-delete-request`, and related approval/rejection events.
+**Kafka topics**
+
+| Area | Topics |
+|------|--------|
+| NGO & admin | `ngo-save-request`, `ngo-status-events`, `ngo-delete-approved`, `ngo-delete-rejected`, `user-delete-request`, `user-delete-approved`, `user-delete-rejected` |
+| Claims | `claim-create-request`, `claim-request-approved`, `approve-claim-request`, `claim-status-changed`, `claim-accepted-event` |
+| Pickup | `pickup-awaiting-dates`, `pickup-dates-offered`, `pickup-scheduled`, `pickup-otp`, `pickup-collected`, `pickup-released` |
+| No-show ban | `ngo-item-no-show`, `ngo-item-claim-banned` |
+
+The user service listens to claim and pickup events to send donor/NGO emails.
 
 ---
 
@@ -104,7 +147,7 @@ SewaConnect/
 │   ├── donation-service/      # Port 8083
 │   ├── admin-service/         # Port 8084
 │   ├── docker-compose.yml     # Postgres + Kafka + Zookeeper
-│   └── docker/postgres/       # DB init scripts
+│   └── docker/postgres/       # DB init + migration scripts
 └── ngo-donation-platform-frontend/
     └── src/                   # React pages & API clients
 ```
@@ -178,7 +221,18 @@ app.bootstrap.admin.enabled=true
 app.bootstrap.admin.username=admin
 app.bootstrap.admin.email=admin@local.test
 app.bootstrap.admin.password=Admin@123
+
+# Email OTP + notifications (Gmail needs an App Password, not your normal password)
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=your-account@gmail.com
+spring.mail.password=your-16-char-app-password
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+app.mail.from=your-account@gmail.com
 ```
+
+See `user-service/application-mail.example.properties` for App Password steps.
 
 **NGO service** (`ngo-service/src/main/resources/application.properties`):
 
@@ -188,6 +242,14 @@ spring.datasource.url=jdbc:postgresql://localhost:5432/ngo_service_db
 spring.datasource.username=postgres
 spring.datasource.password=postgres
 spring.jpa.hibernate.ddl-auto=update
+```
+
+Payout bank details need an encryption key (see `ngo-service/application-payout.example.properties`):
+
+```bash
+# Generate a key
+openssl rand -base64 32
+# Then set APP_PAYOUT_ENCRYPTION_KEY=<that value> before starting ngo-service
 ```
 
 **Donation service** (`donation-service/src/main/resources/application.properties`):
@@ -200,6 +262,30 @@ spring.datasource.password=postgres
 spring.jpa.hibernate.ddl-auto=update
 ```
 
+Razorpay test keys come from environment variables (see `donation-service/application-razorpay.example.properties`). Get them from the [Razorpay dashboard](https://dashboard.razorpay.com/app/keys):
+
+```bash
+# Git Bash / Linux / macOS
+export RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+export RAZORPAY_KEY_SECRET=your_key_secret
+```
+
+```powershell
+# PowerShell
+$env:RAZORPAY_KEY_ID="rzp_test_xxxxxxxx"
+$env:RAZORPAY_KEY_SECRET="your_key_secret"
+```
+
+```cmd
+:: CMD
+set RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+set RAZORPAY_KEY_SECRET=your_key_secret
+```
+
+Set them in the same terminal before running `mvn spring-boot:run` for donation-service.
+
+**Database password:** if your Postgres password differs from the default, set `POSTGRES_PASSWORD` in each backend terminal before starting the service (e.g. `export POSTGRES_PASSWORD=...` or `$env:POSTGRES_PASSWORD="..."`).
+
 **Admin service** (`admin-service/src/main/resources/application.properties`):
 
 ```properties
@@ -210,6 +296,23 @@ spring.datasource.password=postgres
 spring.jpa.hibernate.ddl-auto=update
 user.service.url=http://localhost:8081
 ngo.service.url=http://localhost:8082
+```
+
+### Upgrading an existing database
+
+`ddl-auto=update` adds new columns, but it doesn't update existing Postgres check constraints. If you already had data before this release, run the scripts in `ngo-donation-platform-backend/docker/postgres/` against the matching database:
+
+| Script | Database |
+|--------|----------|
+| `fix-user-verified-column.sql` | `user_service_db` |
+| `add-donation-payment-columns.sql`, `fix-donation-status-check.sql` | `donation_service_db` |
+| `add-claim-pickup-columns.sql`, `add-claim-pickup-otp-columns.sql`, `fix-claim-pickup-status-check.sql` | `donation_service_db` |
+| `add-ngo-item-claim-ban-columns.sql` | `ngo_service_db` |
+
+Example:
+
+```bash
+psql -U postgres -d donation_service_db -f docker/postgres/fix-claim-pickup-status-check.sql
 ```
 
 ### 4. Build and run backend services
@@ -249,6 +352,8 @@ npm run dev
 
 Open **http://localhost:3000**
 
+**Testing payments:** use a Razorpay **Indian** test card such as `4100 2800 0000 1007` (Visa) or `5555 5100 0008 1006` (Mastercard), any future expiry, any CVV, and an OTP of 4–10 digits. International test cards are rejected.
+
 Optional environment overrides (`.env` in the frontend folder):
 
 ```env
@@ -266,10 +371,15 @@ VITE_ADMIN_API=http://localhost:8084
 |------|--------|-------------|
 | `/` | Public | Home |
 | `/login`, `/register` | Public | Authentication |
+| `/verify-otp` | Public | Verify email OTP after registration |
 | `/ngos`, `/ngos/:id` | Donor | Browse NGOs |
-| `/donate`, `/my-donations` | Donor | Create and view donations |
+| `/donate` | Donor | Create a donation and pay with Razorpay |
+| `/my-donations` | Donor | Track, pay, withdraw, remove donations; respond to claims |
+| `/my-donations/pickup/:claimId` | Donor | Offer 3 pickup dates for a claimed item |
 | `/profile` | Authenticated | User profile |
 | `/ngo-dashboard`, `/ngo/bundles` | NGO | Workspace and packages |
+| `/ngo/claims` | NGO | Accept paid gifts, claim items, schedule pickup, verify OTP |
+| `/ngo/payout-settings` | NGO | Save payout bank account |
 | `/admin` | Admin | Platform administration |
 
 ---
@@ -278,17 +388,34 @@ VITE_ADMIN_API=http://localhost:8084
 
 | Service | Endpoint | Method | Description |
 |---------|----------|--------|-------------|
-| User | `/auth/register` | POST | Register (donor or NGO) |
+| User | `/auth/register` | POST | Register (donor or NGO) and send email OTP |
+| User | `/auth/verify-otp` | POST | Verify email OTP |
+| User | `/auth/resend-otp` | POST | Resend email OTP |
 | User | `/auth/login` | POST | Login and receive JWT |
 | User | `/auth/me` | GET | Current user (Bearer token) |
 | Donation | `/donations` | POST | Create donation (multipart) |
 | Donation | `/donations/donor/{donorId}` | GET | Donations by donor |
+| Donation | `/donations/ngo/{ngoId}` | GET | Gifts for an NGO, including open in-kind items |
+| Donation | `/donations/{id}/status` | PATCH | Accept / withdraw a donation |
+| Donation | `/donations/{id}` | DELETE | Donor removes a donation from their list |
+| Payment | `/payments/create-order` | POST | Create Razorpay order |
+| Payment | `/payments/verify` | POST | Verify Razorpay payment signature |
+| Payment | `/payments/sync/{donationId}` | POST | Re-sync payment status from Razorpay |
+| Payment | `/payments/webhook` | POST | Razorpay webhook |
+| Claim | `/claims/ngo/{ngoId}`, `/claims/donor/{donorId}` | GET | List claims |
+| Claim | `/claims/{id}/pickup-dates` | POST | Donor offers 3 pickup dates |
+| Claim | `/claims/{id}/schedule-pickup` | POST | NGO picks a pickup date |
+| Claim | `/claims/{id}/pickup-otp` | POST | NGO sends pickup OTP to donor |
+| Claim | `/claims/{id}/verify-pickup-otp` | POST | NGO verifies OTP and marks item collected |
+| Claim | `/claims/{id}/withdraw` | PUT | NGO withdraws a claim |
 | NGO | `/api/ngos/register/{userId}` | POST | Register NGO profile |
 | NGO | `/api/ngos/{ngoId}/packages` | POST | Create donation package |
 | NGO | `/api/ngos/{ngoId}/submit-for-review` | POST | Submit NGO for admin review |
+| NGO | `/api/ngos/workspace/me/payout-account` | GET / PUT | View / save payout bank account |
 | Admin | `/admin/ngos/pending` | GET | Pending NGO approvals |
 | Admin | `/admin/ngos/{ngoId}/approve` | POST | Approve NGO |
 | Admin | `/admin/ngos/{ngoId}/reject` | POST | Reject NGO |
+| Admin | `/admin/ngos/{ngoId}/clear-item-claim-ban` | POST | Clear an NGO's no-show item-claim ban |
 
 Protected endpoints require:
 
@@ -302,9 +429,9 @@ Authorization: Bearer <accessToken>
 
 | Role | Capabilities |
 |------|--------------|
-| **Donor** (default) | Browse NGOs, donate, view donation history |
-| **NGO** | Complete organization profile, upload documents, manage packages |
-| **Admin** | Approve NGOs/users, suspend accounts, platform oversight |
+| **Donor** (default) | Browse NGOs, donate money/bundles/items, pay with Razorpay, offer pickup dates, share pickup OTP, manage donation history |
+| **NGO** | Complete organization profile, upload documents, manage packages, accept paid gifts, claim and collect items, save payout details |
+| **Admin** | Approve NGOs/users, suspend accounts, clear NGO item-claim bans, platform oversight |
 
 ---
 
@@ -328,11 +455,11 @@ docker compose down -v
 
 ## Future Enhancements
 
+- Automatic payout settlement to NGO bank accounts (Razorpay Route / payouts)
 - Cloud deployment (Dockerized services + reverse proxy + HTTPS)
 - CI/CD with GitHub Actions
 - API gateway in front of microservices
 - Analytics dashboard for NGOs and admins
-- Email notifications for approvals and donations
 
 ---
 
