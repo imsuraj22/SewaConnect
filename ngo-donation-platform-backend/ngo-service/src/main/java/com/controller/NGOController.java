@@ -133,6 +133,25 @@ public class NGOController {
         return ResponseEntity.ok(ngoService.updateStatusByAdmin(ngoId, status));
     }
 
+    /** Admin clears ITEM claim ban + resets no-show streak. */
+    @PostMapping("/{ngoId}/admin/clear-item-claim-ban")
+    public ResponseEntity<NGODto> adminClearItemClaimBan(
+            @PathVariable Long ngoId,
+            @AuthenticationPrincipal JwtUserPrincipal principal
+    ) {
+        if (principal == null || principal.getAuthorities().stream()
+                .noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(ngoService.clearItemClaimBan(ngoId));
+    }
+
+    /** Used by donation-service to harden ITEM claim create against bans. */
+    @GetMapping("/{ngoId}/item-claim-banned")
+    public ResponseEntity<Boolean> itemClaimBanned(@PathVariable Long ngoId) {
+        return ResponseEntity.ok(ngoService.isItemClaimBanned(ngoId));
+    }
+
     @GetMapping("/{ngoId}/documents/{documentId}/download")
     public ResponseEntity<byte[]> downloadDocument(
             @PathVariable Long ngoId,
@@ -230,18 +249,33 @@ public class NGOController {
                 .toList();
     }
 
-    @PostMapping("/claim-request/")
-    public ResponseEntity<String> createClaimRequest(
-            ClaimRequestDTO claimRequestDTO,
-            @AuthenticationPrincipal JwtUserPrincipal principal
+    @PostMapping("/claim-request")
+    public ResponseEntity<ClaimRequestDTO> createClaimRequest(
+            @RequestBody ClaimRequestDTO claimRequestDTO,
+            @AuthenticationPrincipal JwtUserPrincipal principal,
+            @RequestHeader(value = "Authorization", required = false) String authorization
     ) {
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        ngoService.createClaim(principal.getId(), claimRequestDTO);
-        return ResponseEntity.ok("Claim created");
+        ClaimRequestDTO created = ngoService.createClaim(principal.getId(), claimRequestDTO, authorization);
+        return ResponseEntity.ok(created);
     }
 
-
+    /** NGO accepts or marks a directed donation not available (ngoId bound server-side). */
+    @PatchMapping("/donations/{donationId}/status")
+    public ResponseEntity<?> updateDonationStatus(
+            @PathVariable Long donationId,
+            @RequestParam String status,
+            @AuthenticationPrincipal JwtUserPrincipal principal,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(
+                ngoService.updateDonationStatus(principal.getId(), donationId, status, authorization)
+        );
+    }
 
 }

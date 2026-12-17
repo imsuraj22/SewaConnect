@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { roleMatches, useAuth } from '../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
+import { homePathForRoles, useAuth } from '../context/AuthContext';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || '/ngos';
 
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,13 +15,17 @@ export default function Login() {
     setError('');
     try {
       const data = await login(usernameOrEmail.trim(), password);
-      const roles = data?.user?.roles || [];
-      const isNgo = roleMatches(roles, 'NGO');
-      const isAdmin = roleMatches(roles, 'ADMIN');
-      let target = from;
-      if (isAdmin) target = '/admin';
-      else if (isNgo) target = '/ngo-dashboard';
-      navigate(target, { replace: true });
+      if (data.requiresVerification) {
+        navigate('/verify-otp', {
+          replace: true,
+          state: {
+            email: data.user?.email || usernameOrEmail.trim(),
+            resendAvailableInSeconds: data.resendAvailableInSeconds ?? 60,
+          },
+        });
+        return;
+      }
+      navigate(homePathForRoles(data?.user?.roles), { replace: true });
     } catch (err) {
       setError(err.message || 'Sign-in failed');
     }
@@ -34,8 +36,7 @@ export default function Login() {
       <h1>Sign in</h1>
       <p className="muted">
         Welcome back. Use the username or email you registered with and your
-        password to continue browsing NGOs, recording donations, or managing
-        your organization workspace.
+        password. If your email is not verified yet, we will send you a new code.
       </p>
       {error && (
         <p className="alert alert-error" role="alert">

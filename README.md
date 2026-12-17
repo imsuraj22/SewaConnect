@@ -1,4 +1,4 @@
-# SewaConnect — NGO Donation Platform
+﻿# SewaConnect — NGO Donation Platform
 
 A microservices-based platform that connects **donors** and **NGOs**, making it easier to donate items or money and manage NGO donation packages securely.
 

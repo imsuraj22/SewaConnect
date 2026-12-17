@@ -35,6 +35,13 @@ export function roleMatches(userRoles, wanted) {
   });
 }
 
+/** Post-login / post-verify landing by role (never reuse another role's page). */
+export function homePathForRoles(userRoles) {
+  if (roleMatches(userRoles, 'ADMIN')) return '/admin';
+  if (roleMatches(userRoles, 'NGO')) return '/ngo-dashboard';
+  return '/';
+}
+
 function normalizeUser(u) {
   if (!u) return null;
   const id = u.id != null ? Number(u.id) : u.id;
@@ -55,6 +62,9 @@ export function AuthProvider({ children }) {
   const login = useCallback(
     async (usernameOrEmail, password) => {
       const data = await authApi.login(usernameOrEmail, password);
+      if (data.requiresVerification) {
+        return data;
+      }
       setSession(data.accessToken, data.user);
       try {
         const me = await authApi.fetchMe(data.accessToken);
@@ -73,6 +83,9 @@ export function AuthProvider({ children }) {
   const register = useCallback(
     async (payload) => {
       const data = await authApi.register(payload);
+      if (data.requiresVerification) {
+        return data;
+      }
       setSession(data.accessToken, data.user);
       try {
         const me = await authApi.fetchMe(data.accessToken);
@@ -84,6 +97,15 @@ export function AuthProvider({ children }) {
         /* use register payload */
       }
       return { ...data, user: normalizeUser(data.user) };
+    },
+    [setSession]
+  );
+
+  const setSessionFromAuth = useCallback(
+    (data) => {
+      if (data?.accessToken && data?.user) {
+        setSession(data.accessToken, data.user);
+      }
     },
     [setSession]
   );
@@ -118,11 +140,12 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(token && user),
       login,
       register,
+      setSessionFromAuth,
       logout,
       refreshMe,
       hasRole: (r) => roleMatches(user?.roles, r),
     }),
-    [token, user, login, register, logout, refreshMe]
+    [token, user, login, register, setSessionFromAuth, logout, refreshMe]
   );
 
   return (

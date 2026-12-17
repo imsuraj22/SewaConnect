@@ -3,7 +3,9 @@ package com.controller;
 import com.dto.AuthResponse;
 import com.dto.LoginRequest;
 import com.dto.RegisterRequest;
+import com.dto.ResendOtpRequest;
 import com.dto.UserDTO;
+import com.dto.VerifyOtpRequest;
 import com.ngo.security.JwtUserPrincipal;
 import com.service.AuthService;
 import com.service.UserService;
@@ -36,6 +38,16 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok(authService.verifyOtp(request.getEmail(), request.getOtp()));
+    }
+
+    @PostMapping("/resend-otp")
+    public ResponseEntity<AuthResponse> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
+        return ResponseEntity.ok(authService.resendOtp(request.getEmail()));
     }
 
     @GetMapping("/me")

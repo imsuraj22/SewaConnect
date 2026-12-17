@@ -215,7 +215,8 @@ export default function NgoDashboard() {
 
   const statusUpper = String(ngo?.ngoStatus || '').toUpperCase();
   const isApproved = statusUpper === 'APPROVED';
-  const canEditProfile = statusUpper === 'PENDING';
+  const canEditProfile = statusUpper === 'PENDING' || statusUpper === 'APPROVED';
+  const canUploadDocs = statusUpper === 'PENDING';
   const canSubmit =
     ngo?.profileComplete && statusUpper === 'PENDING';
   const completion = ngo?.profileCompletionPercent ?? 0;
@@ -321,9 +322,11 @@ export default function NgoDashboard() {
         <form className="card form-stack" onSubmit={saveProfile}>
           <h2 style={{ marginTop: 0 }}>Organization profile</h2>
           <p className="small muted">
-            {canEditProfile
-              ? 'This information is shown to donors after approval.'
-              : 'Profile editing is locked while your application is under review or after a decision.'}
+            {isApproved
+              ? 'Update your public details anytime. Changes appear on your verified profile.'
+              : canEditProfile
+                ? 'This information is shown to donors after approval.'
+                : 'Profile editing is locked while your application is under review.'}
           </p>
           <fieldset disabled={!canEditProfile} className="form-stack" style={{ border: 0, margin: 0, padding: 0 }}>
             <label>
@@ -367,21 +370,23 @@ export default function NgoDashboard() {
         <form className="card form-stack" onSubmit={onUploadDocs}>
           <h2 style={{ marginTop: 0 }}>Verification documents</h2>
           <p className="small muted">
-            Upload registration proofs or other documents required for verification.
+            {canUploadDocs
+              ? 'Upload registration proofs or other documents required for verification.'
+              : 'Document uploads are closed after you submit for review or once approved.'}
           </p>
           <label>
             Files
             <input
               type="file"
               multiple
-              disabled={!canEditProfile}
+              disabled={!canUploadDocs}
               onChange={(e) => setDocs(Array.from(e.target.files || []))}
             />
           </label>
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={!canEditProfile || !docs.length}
+            disabled={!canUploadDocs || !docs.length}
           >
             Upload
           </button>
@@ -428,9 +433,33 @@ export default function NgoDashboard() {
             </Link>
           </section>
 
+          <section className="card" style={{ marginTop: '1.5rem', maxWidth: 520 }}>
+            <h2 style={{ marginTop: 0 }}>Donation claims</h2>
+            <p className="small muted">
+              Review gifts directed to your organization and submit claim requests
+              for the donor to accept.
+            </p>
+            <Link className="btn btn-primary" to="/ngo/claims">
+              Open claims
+            </Link>
+          </section>
+
+          <section className="card" style={{ marginTop: '1.5rem', maxWidth: 520 }}>
+            <h2 style={{ marginTop: 0 }}>Payout bank account</h2>
+            <p className="small muted">
+              Store encrypted bank details so future donation settlements can be
+              sent to your organization.
+            </p>
+            <Link className="btn btn-primary" to="/ngo/payout-settings">
+              Manage payout account
+            </Link>
+          </section>
+
           <h2 style={{ marginTop: '2rem' }}>Donations linked to your organization</h2>
           <p className="muted small">
-            Gifts donors have recorded toward your reference number.
+            Gifts donors have recorded toward your reference number. Use{' '}
+            <Link to="/ngo/claims">Donations &amp; claims</Link> to accept, mark
+            not available, or request a claim.
           </p>
           {donations.length === 0 ? (
             <p className="muted">Nothing logged yet.</p>
@@ -440,6 +469,13 @@ export default function NgoDashboard() {
                 <li key={d.id}>
                   Donation #{d.id} · {dLabel(DONATION_TYPE_LABELS, d.donationType)} ·{' '}
                   {dLabel(DONATION_STATUS_LABELS, d.donationStatus)}
+                  {d.donationStatus === 'PENDING' && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <Link to="/ngo/claims">Manage</Link>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

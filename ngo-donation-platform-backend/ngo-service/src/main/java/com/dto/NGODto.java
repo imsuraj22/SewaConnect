@@ -21,6 +21,9 @@ public class NGODto {
     private boolean profileComplete;
     private List<String> missingProfileFields;
     private boolean hasOrganizationImage;
+    private int consecutiveItemNoShowCount;
+    private boolean itemClaimBanned;
+    private String itemClaimBannedAt;
 
     public Long getId() {
         return id;
@@ -133,5 +136,29 @@ public class NGODto {
 
     public void setHasOrganizationImage(boolean hasOrganizationImage) {
         this.hasOrganizationImage = hasOrganizationImage;
+    }
+
+    public int getConsecutiveItemNoShowCount() {
+        return consecutiveItemNoShowCount;
+    }
+
+    public void setConsecutiveItemNoShowCount(int consecutiveItemNoShowCount) {
+        this.consecutiveItemNoShowCount = consecutiveItemNoShowCount;
+    }
+
+    public boolean isItemClaimBanned() {
+        return itemClaimBanned;
+    }
+
+    public void setItemClaimBanned(boolean itemClaimBanned) {
+        this.itemClaimBanned = itemClaimBanned;
+    }
+
+    public String getItemClaimBannedAt() {
+        return itemClaimBannedAt;
+    }
+
+    public void setItemClaimBannedAt(String itemClaimBannedAt) {
+        this.itemClaimBannedAt = itemClaimBannedAt;
     }
 }

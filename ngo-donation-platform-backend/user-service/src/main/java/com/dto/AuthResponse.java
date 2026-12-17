@@ -6,6 +6,8 @@ public class AuthResponse {
     private String tokenType = "Bearer";
     private long expiresInMs;
     private UserDTO user;
+    private boolean requiresVerification;
+    private Long resendAvailableInSeconds;
 
     public AuthResponse() {
     }
@@ -15,6 +17,15 @@ public class AuthResponse {
         this.tokenType = "Bearer";
         this.expiresInMs = expiresInMs;
         this.user = user;
+        this.requiresVerification = false;
+    }
+
+    public static AuthResponse verificationRequired(UserDTO user, long resendAvailableInSeconds) {
+        AuthResponse response = new AuthResponse();
+        response.setUser(user);
+        response.setRequiresVerification(true);
+        response.setResendAvailableInSeconds(resendAvailableInSeconds);
+        return response;
     }
 
     public String getAccessToken() {
@@ -47,5 +58,21 @@ public class AuthResponse {
 
     public void setUser(UserDTO user) {
         this.user = user;
+    }
+
+    public boolean isRequiresVerification() {
+        return requiresVerification;
+    }
+
+    public void setRequiresVerification(boolean requiresVerification) {
+        this.requiresVerification = requiresVerification;
+    }
+
+    public Long getResendAvailableInSeconds() {
+        return resendAvailableInSeconds;
+    }
+
+    public void setResendAvailableInSeconds(Long resendAvailableInSeconds) {
+        this.resendAvailableInSeconds = resendAvailableInSeconds;
     }
 }

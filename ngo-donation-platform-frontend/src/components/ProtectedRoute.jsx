@@ -1,8 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { homePathForRoles, useAuth } from '../context/AuthContext';
 
 export default function ProtectedRoute({ children, roles, donorOnly }) {
-  const { isAuthenticated, hasRole } = useAuth();
+  const { isAuthenticated, hasRole, user } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children, roles, donorOnly }) {
   }
 
   if (roles?.length && !roles.some((r) => hasRole(r))) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={homePathForRoles(user?.roles)} replace />;
   }
 
   if (donorOnly && hasRole('NGO')) {

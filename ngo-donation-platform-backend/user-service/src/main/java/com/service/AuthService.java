@@ -34,6 +34,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserService userService;
     private final NgoServiceClient ngoServiceClient;
+    private final OtpService otpService;
 
     public AuthService(
             UserRepository userRepository,
@@ -42,7 +43,8 @@ public class AuthService {
             JwtProperties jwtProperties,
             AuthenticationManager authenticationManager,
             UserService userService,
-            NgoServiceClient ngoServiceClient
+            NgoServiceClient ngoServiceClient,
+            OtpService otpService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -51,6 +53,7 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.userService = userService;
         this.ngoServiceClient = ngoServiceClient;
+        this.otpService = otpService;
     }
 
     @Transactional
@@ -68,24 +71,13 @@ public class AuthService {
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRoles(roles);
+        user.setVerified(false);
 
         User saved = userRepository.save(user);
+        otpService.issueOtp(saved);
 
-        if (saved.getRoles().contains(Role.ROLE_NGO)) {
-            try {
-                ngoServiceClient.registerNgoStub(saved.getId());
-            } catch (Exception ex) {
-                log.warn(
-                        "NGO stub could not be created at signup for user {} ({}). "
-                                + "It will be created when the user opens NGO workspace: {}",
-                        saved.getId(),
-                        saved.getUsername(),
-                        ex.getMessage()
-                );
-            }
-        }
-
-        return buildAuthResponse(saved);
+        UserDTO dto = toBasicUserDto(saved);
+        return AuthResponse.verificationRequired(dto, otpService.secondsUntilResendAllowed(saved));
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -96,8 +88,58 @@ public class AuthService {
                 )
         );
         User user = userRepository.findByUsername(auth.getName())
-                .orElseThrow(() -> new IllegalStateException("User not found after authentication"));
+                .orElseGet(() -> userRepository.findByEmail(request.getUsernameOrEmail().trim())
+                        .orElseThrow(() -> new IllegalStateException("User not found after authentication")));
+
+        if (!user.isVerified()) {
+            otpService.issueOtp(user);
+            UserDTO dto = toBasicUserDto(user);
+            return AuthResponse.verificationRequired(dto, otpService.secondsUntilResendAllowed(user));
+        }
+
         return buildAuthResponse(user);
+    }
+
+    @Transactional
+    public AuthResponse verifyOtp(String email, String otp) {
+        User user = userRepository.findByEmail(email.trim())
+                .orElseThrow(() -> new IllegalArgumentException("No account found for this email"));
+
+        if (user.isVerified()) {
+            return buildAuthResponse(user);
+        }
+
+        otpService.verifyOtp(user, otp);
+        user.setVerified(true);
+        User saved = userRepository.save(user);
+
+        if (saved.getRoles().contains(Role.ROLE_NGO)) {
+            try {
+                ngoServiceClient.registerNgoStub(saved.getId());
+            } catch (Exception ex) {
+                log.warn(
+                        "NGO stub could not be created after verification for user {} ({}): {}",
+                        saved.getId(),
+                        saved.getUsername(),
+                        ex.getMessage()
+                );
+            }
+        }
+
+        return buildAuthResponse(saved);
+    }
+
+    @Transactional
+    public AuthResponse resendOtp(String email) {
+        User user = userRepository.findByEmail(email.trim())
+                .orElseThrow(() -> new IllegalArgumentException("No account found for this email"));
+
+        if (user.isVerified()) {
+            throw new IllegalArgumentException("This email is already verified. You can sign in.");
+        }
+
+        otpService.resendOtp(user);
+        return AuthResponse.verificationRequired(toBasicUserDto(user), otpService.secondsUntilResendAllowed(user));
     }
 
     private Set<Role> resolveRoles(Set<String> roleStrings) {
@@ -119,18 +161,28 @@ public class AuthService {
         return roles;
     }
 
-    private AuthResponse buildAuthResponse(User user) {
-        Set<String> roleNames = user.getRoles().stream().map(Role::name).collect(Collectors.toSet());
-        String token = jwtTokenService.createToken(user.getId(), user.getUsername(), roleNames);
+    private UserDTO toBasicUserDto(User user) {
         UserDTO dto = Optional.ofNullable(userService.getUserById(user.getId()))
                 .orElseGet(() -> {
                     UserDTO u = new UserDTO();
                     u.setId(user.getId());
                     u.setUsername(user.getUsername());
                     u.setEmail(user.getEmail());
+                    u.setVerified(user.isVerified());
+                    u.setActive(user.isActive());
+                    Set<String> roleNames = user.getRoles().stream().map(Role::name).collect(Collectors.toSet());
                     u.setRoles(roleNames);
                     return u;
                 });
+        dto.setVerified(user.isVerified());
+        return dto;
+    }
+
+    private AuthResponse buildAuthResponse(User user) {
+        Set<String> roleNames = user.getRoles().stream().map(Role::name).collect(Collectors.toSet());
+        String token = jwtTokenService.createToken(user.getId(), user.getUsername(), roleNames);
+        UserDTO dto = toBasicUserDto(user);
+        dto.setVerified(true);
         return new AuthResponse(token, jwtProperties.getExpirationMs(), dto);
     }
 }

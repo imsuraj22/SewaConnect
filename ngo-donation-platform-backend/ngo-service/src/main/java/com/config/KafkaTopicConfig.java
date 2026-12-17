@@ -38,4 +38,28 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic ngoItemNoShowTopic() {
+        return TopicBuilder.name("ngo-item-no-show")
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic ngoItemClaimBannedTopic() {
+        return TopicBuilder.name("ngo-item-claim-banned")
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic pickupCollectedTopic() {
+        return TopicBuilder.name("pickup-collected")
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
 }

@@ -4,6 +4,11 @@ export function listNgosByStatus(status, token) {
   return apiFetch(`${API.ngo}/api/ngos/status/${status}`, { token });
 }
 
+/** Public list for home page carousel (no auth required). */
+export function listApprovedNgosPublic() {
+  return apiFetch(`${API.ngo}/api/ngos/status/APPROVED`);
+}
+
 export function getNgo(id, token) {
   return apiFetch(`${API.ngo}/api/ngos/${id}`, { token });
 }
@@ -93,6 +98,28 @@ const STATUSES = [
   'SUSPENDED',
   'DEACTIVATED',
 ];
+
+/** Masked payout account for the logged-in NGO (404 if none saved). */
+export function getMyPayoutAccount(token) {
+  return apiFetch(`${API.ngo}/api/ngos/workspace/me/payout-account`, { token });
+}
+
+/** Save/update bank details (server encrypts account + routing). */
+export function saveMyPayoutAccount(payload, token) {
+  return apiFetch(`${API.ngo}/api/ngos/workspace/me/payout-account`, {
+    method: 'PUT',
+    token,
+    json: payload,
+  });
+}
+
+/** Admin: mark NGO payout account as verified. */
+export function adminVerifyPayoutAccount(ngoId, token) {
+  return apiFetch(`${API.ngo}/api/ngos/${ngoId}/payout-account/verify`, {
+    method: 'POST',
+    token,
+  });
+}
 
 /** Resolve the current user's NGO profile (creates stub on server if missing). */
 export async function findNgoForUser(userId, token) {

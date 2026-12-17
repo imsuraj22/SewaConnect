@@ -29,6 +29,14 @@ export function adminSuspendNgo(ngoId, token) {
   });
 }
 
+/** Clears ITEM claim ban and resets consecutive no-show streak. */
+export function adminClearItemClaimBan(ngoId, token) {
+  return apiFetch(`${API.admin}/admin/ngos/${ngoId}/clear-item-claim-ban`, {
+    method: 'POST',
+    token,
+  });
+}
+
 export async function adminDownloadNgoDocument(ngoId, documentId, token) {
   const res = await fetch(
     `${API.admin}/admin/ngos/${ngoId}/documents/${documentId}/download`,

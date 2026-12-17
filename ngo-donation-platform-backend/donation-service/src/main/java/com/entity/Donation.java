@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,6 +44,20 @@ public class Donation {
     private List<DonationImage> images = new ArrayList<>();
 
     private boolean isClaimed = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 32)
+    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+
+    /** Stores Razorpay order id (column kept for existing DBs). */
+    @Column(name = "stripe_payment_intent_id", length = 128)
+    private String paymentOrderId;
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
+    @Column(name = "last_payment_error", length = 1000)
+    private String lastPaymentError;
 
     private LocalDate createdAt;
     private LocalDate updatedAt;
@@ -147,6 +162,38 @@ public class Donation {
         this.isClaimed = claimed;
     }
 
+    public PaymentStatus getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(PaymentStatus paymentStatus) {
+        this.paymentStatus = paymentStatus;
+    }
+
+    public String getPaymentOrderId() {
+        return paymentOrderId;
+    }
+
+    public void setPaymentOrderId(String paymentOrderId) {
+        this.paymentOrderId = paymentOrderId;
+    }
+
+    public LocalDateTime getPaidAt() {
+        return paidAt;
+    }
+
+    public void setPaidAt(LocalDateTime paidAt) {
+        this.paidAt = paidAt;
+    }
+
+    public String getLastPaymentError() {
+        return lastPaymentError;
+    }
+
+    public void setLastPaymentError(String lastPaymentError) {
+        this.lastPaymentError = lastPaymentError;
+    }
+
     public LocalDate getCreatedAt() {
         return createdAt;
     }
@@ -168,6 +215,9 @@ public class Donation {
         this.createdAt = LocalDate.now();
         this.updatedAt = LocalDate.now();
         this.donationStatus = DonationStatus.PENDING;
+        if (this.paymentStatus == null) {
+            this.paymentStatus = PaymentStatus.UNPAID;
+        }
     }
 
     @PreUpdate

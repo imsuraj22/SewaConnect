@@ -17,6 +17,9 @@ public class NGODto {
     private int profileCompletionPercent;
     private boolean profileComplete;
     private java.util.List<String> missingProfileFields;
+    private int consecutiveItemNoShowCount;
+    private boolean itemClaimBanned;
+    private String itemClaimBannedAt;
 
     public Long getId() {
         return id;
@@ -120,5 +123,29 @@ public class NGODto {
 
     public void setMissingProfileFields(java.util.List<String> missingProfileFields) {
         this.missingProfileFields = missingProfileFields;
+    }
+
+    public int getConsecutiveItemNoShowCount() {
+        return consecutiveItemNoShowCount;
+    }
+
+    public void setConsecutiveItemNoShowCount(int consecutiveItemNoShowCount) {
+        this.consecutiveItemNoShowCount = consecutiveItemNoShowCount;
+    }
+
+    public boolean isItemClaimBanned() {
+        return itemClaimBanned;
+    }
+
+    public void setItemClaimBanned(boolean itemClaimBanned) {
+        this.itemClaimBanned = itemClaimBanned;
+    }
+
+    public String getItemClaimBannedAt() {
+        return itemClaimBannedAt;
+    }
+
+    public void setItemClaimBannedAt(String itemClaimBannedAt) {
+        this.itemClaimBannedAt = itemClaimBannedAt;
     }
 }

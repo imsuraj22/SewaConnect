@@ -21,13 +21,24 @@ export default function Register() {
     setSubmitting(true);
     const roles = accountType === 'ngo' ? ['ROLE_NGO'] : [];
     try {
-      await register({
+      const data = await register({
         username: username.trim(),
         email: email.trim(),
         password,
         roles: roles.length ? roles : undefined,
       });
-      navigate(isNgoSignup ? '/ngo-dashboard' : '/ngos');
+      if (data.requiresVerification) {
+        navigate('/verify-otp', {
+          replace: true,
+          state: {
+            email: data.user?.email || email.trim(),
+            accountType,
+            resendAvailableInSeconds: data.resendAvailableInSeconds ?? 60,
+          },
+        });
+        return;
+      }
+      navigate(isNgoSignup ? '/ngo-dashboard' : '/', { replace: true });
     } catch (err) {
       setError(err.message || 'Registration failed');
     } finally {
@@ -40,8 +51,8 @@ export default function Register() {
       <h1>Create an account</h1>
       <p className="muted">
         {isNgoSignup
-          ? 'Sign up with username, email, and password only. After you sign in, complete your organization profile in NGO workspace and submit it for admin review before you can go live.'
-          : 'Join as a donor with username, email, and password to browse verified NGOs and record support.'}
+          ? 'Sign up with username, email, and password. We will email you a verification code before your NGO workspace opens.'
+          : 'Join as a donor. After you verify your email, you can browse verified NGOs and record support.'}
       </p>
       {error && (
         <p className="alert alert-error" role="alert">

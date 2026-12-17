@@ -65,7 +65,7 @@ export default function NgoDirectory() {
                   className="ngo-logo-thumb"
                 />
               )}
-              <span>
+              <span style={{ flex: 1 }}>
               <strong>{n.name || `Organization #${n.id}`}</strong>
               <span className="badge" style={{ marginLeft: '0.5rem' }}>
                 {statusLabel(n.ngoStatus)}
@@ -76,6 +76,9 @@ export default function NgoDirectory() {
                   {n.description.length > 160 ? '…' : ''}
                 </p>
               )}
+              </span>
+              <span className="btn btn-ghost" style={{ flexShrink: 0, fontSize: '0.85rem' }}>
+                View bundles →
               </span>
             </Link>
           </li>

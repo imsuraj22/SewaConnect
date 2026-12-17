@@ -11,6 +11,7 @@ public class UserDTO {
     private String email;
     private Set<String> roles = new HashSet<>();
     private boolean active;
+    private boolean verified;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -52,6 +53,14 @@ public class UserDTO {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public boolean isVerified() {
+        return verified;
+    }
+
+    public void setVerified(boolean verified) {
+        this.verified = verified;
     }
 
     public LocalDateTime getCreatedAt() {

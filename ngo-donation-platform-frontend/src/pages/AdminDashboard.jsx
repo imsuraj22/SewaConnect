@@ -5,8 +5,10 @@ import {
   adminApproveNgo,
   adminRejectNgo,
   adminSuspendNgo,
+  adminClearItemClaimBan,
   adminDownloadNgoDocument,
 } from '../api/admin';
+import { adminVerifyPayoutAccount } from '../api/ngos';
 
 function docList(ngo) {
   const docs = ngo?.documents;
@@ -19,6 +21,10 @@ export default function AdminDashboard() {
   const [pending, setPending] = useState([]);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [payoutNgoId, setPayoutNgoId] = useState('');
+  const [verifyingPayout, setVerifyingPayout] = useState(false);
+  const [banNgoId, setBanNgoId] = useState('');
+  const [clearingBan, setClearingBan] = useState(false);
 
   async function refresh() {
     setError('');
@@ -63,6 +69,55 @@ export default function AdminDashboard() {
     }
   }
 
+  async function verifyPayout(e) {
+    e.preventDefault();
+    setMsg('');
+    setError('');
+    const id = Number(payoutNgoId);
+    if (!id) {
+      setError('Enter a valid NGO id to verify its payout account.');
+      return;
+    }
+    setVerifyingPayout(true);
+    try {
+      const result = await adminVerifyPayoutAccount(id, token);
+      setMsg(
+        `Payout account verified for NGO #${id}` +
+          (result?.maskedAccountNumber ? ` (${result.maskedAccountNumber})` : '')
+      );
+      setPayoutNgoId('');
+    } catch (err) {
+      setError(err.message || 'Could not verify payout account.');
+    } finally {
+      setVerifyingPayout(false);
+    }
+  }
+
+  async function clearItemBan(e) {
+    e.preventDefault();
+    setMsg('');
+    setError('');
+    const id = Number(banNgoId);
+    if (!id) {
+      setError('Enter a valid NGO id to clear its item-claim ban.');
+      return;
+    }
+    setClearingBan(true);
+    try {
+      const result = await adminClearItemClaimBan(id, token);
+      setMsg(
+        `Item-claim ban cleared for NGO #${id}` +
+          (result?.name ? ` (${result.name})` : '') +
+          '. They may request in-kind claims again.'
+      );
+      setBanNgoId('');
+    } catch (err) {
+      setError(err.message || 'Could not clear item-claim ban.');
+    } finally {
+      setClearingBan(false);
+    }
+  }
+
   return (
     <div className="container" style={{ padding: '2rem 0 3rem' }}>
       <h1>Review organizations</h1>
@@ -84,6 +139,69 @@ export default function AdminDashboard() {
       <button type="button" className="btn btn-ghost" onClick={refresh}>
         Refresh list
       </button>
+
+      <section className="card" style={{ margin: '1.5rem 0', maxWidth: 480 }}>
+        <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Verify NGO payout account</h2>
+        <p className="small muted">
+          After an approved NGO submits bank details, mark the payout account as
+          verified (ready for future settlements).
+        </p>
+        <form
+          className="form-stack"
+          onSubmit={verifyPayout}
+          style={{ marginTop: '0.75rem' }}
+        >
+          <label>
+            NGO id
+            <input
+              value={payoutNgoId}
+              onChange={(e) => setPayoutNgoId(e.target.value)}
+              inputMode="numeric"
+              placeholder="e.g. 3"
+              required
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={verifyingPayout}
+          >
+            {verifyingPayout ? 'Verifying…' : 'Mark payout account verified'}
+          </button>
+        </form>
+      </section>
+
+      <section className="card" style={{ margin: '1.5rem 0', maxWidth: 480 }}>
+        <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Clear item-claim ban</h2>
+        <p className="small muted">
+          After 2 consecutive in-kind pickup no-shows, an NGO is blocked from new
+          item claims only. Clear the ban (and reset the streak) when appropriate.
+          Money and support bundles are never blocked by this rule.
+        </p>
+        <form
+          className="form-stack"
+          onSubmit={clearItemBan}
+          style={{ marginTop: '0.75rem' }}
+        >
+          <label>
+            NGO id
+            <input
+              value={banNgoId}
+              onChange={(e) => setBanNgoId(e.target.value)}
+              inputMode="numeric"
+              placeholder="e.g. 3"
+              required
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={clearingBan}
+          >
+            {clearingBan ? 'Clearing…' : 'Clear item-claim ban'}
+          </button>
+        </form>
+      </section>
 
       <h2>Awaiting decision</h2>
       {pending.length === 0 ? (

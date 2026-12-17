@@ -1,9 +1,15 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NgoHomeRedirect from './NgoHomeRedirect';
 
 export default function Layout() {
   const { isAuthenticated, user, logout, hasRole } = useAuth();
+  const navigate = useNavigate();
+
+  function handleSignOut() {
+    logout();
+    navigate('/login', { replace: true });
+  }
 
   return (
     <div className="layout">
@@ -24,6 +30,8 @@ export default function Layout() {
                   <>
                     <NavLink to="/ngo-dashboard">NGO workspace</NavLink>
                     <NavLink to="/ngo/bundles">Bundles</NavLink>
+                    <NavLink to="/ngo/claims">Donations</NavLink>
+                    <NavLink to="/ngo/payout-settings">Payouts</NavLink>
                     <NavLink to="/profile">Account</NavLink>
                   </>
                 ) : (
@@ -49,7 +57,7 @@ export default function Layout() {
                 >
                   {user?.username}
                 </Link>
-                <button type="button" className="btn btn-ghost" onClick={logout}>
+                <button type="button" className="btn btn-ghost" onClick={handleSignOut}>
                   Sign out
                 </button>
               </>

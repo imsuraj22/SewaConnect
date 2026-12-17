@@ -162,6 +162,20 @@ public class AdminNGOService {
         applyNgoStatus(ngoId, "DEACTIVATED");
     }
 
+    /** Clears ITEM claim ban + no-show streak on ngo-service (forwards admin JWT). */
+    public NGODto clearItemClaimBan(Long ngoId, String authorizationHeader) {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        if (authorizationHeader != null && !authorizationHeader.isBlank()) {
+            headers.set(org.springframework.http.HttpHeaders.AUTHORIZATION, authorizationHeader);
+        }
+        return restTemplate.exchange(
+                ngoServiceUrl + "/api/ngos/" + ngoId + "/admin/clear-item-claim-ban",
+                org.springframework.http.HttpMethod.POST,
+                new org.springframework.http.HttpEntity<>(headers),
+                NGODto.class
+        ).getBody();
+    }
+
     public byte[] getDocumentBytes(Long ngoId, Long documentId) {
         return restTemplate.getForObject(
                 ngoServiceUrl + "/api/ngos/" + ngoId + "/documents/" + documentId + "/download",

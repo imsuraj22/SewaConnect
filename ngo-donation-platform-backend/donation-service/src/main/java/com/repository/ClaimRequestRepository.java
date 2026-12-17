@@ -21,4 +21,6 @@ public interface ClaimRequestRepository extends JpaRepository<ClaimRequest,Long>
 
     // If you want to see which NGO claimed a donation and its status
     List<ClaimRequest> findByDonationIdAndNgoId(Long donationId, Long ngoId);
+
+    void deleteByDonationId(Long donationId);
 }

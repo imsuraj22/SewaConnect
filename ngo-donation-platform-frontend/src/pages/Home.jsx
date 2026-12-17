@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ApprovedNgoCarousel from '../components/ApprovedNgoCarousel';
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
@@ -39,6 +40,8 @@ export default function Home() {
           </p>
         </div>
       </section>
+
+      <ApprovedNgoCarousel />
 
       <section className="section">
         <div className="container">

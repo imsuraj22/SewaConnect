@@ -58,6 +58,7 @@ public class AdminBootstrapRunner implements CommandLineRunner {
         admin.setPassword(passwordEncoder.encode(password));
         admin.setRoles(Set.of(Role.ROLE_ADMIN));
         admin.setActive(true);
+        admin.setVerified(true);
         userRepository.save(admin);
         log.info("Bootstrap admin user created: {}", admin.getUsername());
     }

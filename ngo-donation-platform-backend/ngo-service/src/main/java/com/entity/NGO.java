@@ -59,6 +59,21 @@ public class NGO {
     @Column(name = "image_data", columnDefinition = "bytea")
     private Set<byte[]> images = new HashSet<>();
 
+    /** Consecutive ITEM pickup no-shows (OTP not verified in grace). Reset on successful collect. */
+    @Column(name = "consecutive_item_no_show_count", nullable = false)
+    private int consecutiveItemNoShowCount = 0;
+
+    /** When true, NGO cannot open new ITEM claims (money/bundles still OK). */
+    @Column(name = "item_claim_banned", nullable = false)
+    private boolean itemClaimBanned = false;
+
+    @Column(name = "item_claim_banned_at")
+    private LocalDateTime itemClaimBannedAt;
+
+    /** Last claim id already counted as an ITEM no-show (Kafka redelivery guard). */
+    @Column(name = "last_item_no_show_claim_id")
+    private Long lastItemNoShowClaimId;
+
     @Column(nullable = true)
     private LocalDateTime createdAt;
 
@@ -164,6 +179,38 @@ public class NGO {
 
     public void setContactEmail(String contactEmail) {
         this.contactEmail = contactEmail;
+    }
+
+    public int getConsecutiveItemNoShowCount() {
+        return consecutiveItemNoShowCount;
+    }
+
+    public void setConsecutiveItemNoShowCount(int consecutiveItemNoShowCount) {
+        this.consecutiveItemNoShowCount = consecutiveItemNoShowCount;
+    }
+
+    public boolean isItemClaimBanned() {
+        return itemClaimBanned;
+    }
+
+    public void setItemClaimBanned(boolean itemClaimBanned) {
+        this.itemClaimBanned = itemClaimBanned;
+    }
+
+    public LocalDateTime getItemClaimBannedAt() {
+        return itemClaimBannedAt;
+    }
+
+    public void setItemClaimBannedAt(LocalDateTime itemClaimBannedAt) {
+        this.itemClaimBannedAt = itemClaimBannedAt;
+    }
+
+    public Long getLastItemNoShowClaimId() {
+        return lastItemNoShowClaimId;
+    }
+
+    public void setLastItemNoShowClaimId(Long lastItemNoShowClaimId) {
+        this.lastItemNoShowClaimId = lastItemNoShowClaimId;
     }
 
     public LocalDateTime getCreatedAt() {

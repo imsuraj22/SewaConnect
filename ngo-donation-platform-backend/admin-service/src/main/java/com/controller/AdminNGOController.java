@@ -67,6 +67,14 @@ public class AdminNGOController {
         adminNGOService.deactivateNGO(ngoId);
     }
 
+    @PostMapping("/{ngoId}/clear-item-claim-ban")
+    public NGODto clearItemClaimBan(
+            @PathVariable Long ngoId,
+            @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        return adminNGOService.clearItemClaimBan(ngoId, authorization);
+    }
+
     @GetMapping("/{ngoId}/documents/{documentId}/download")
     public ResponseEntity<byte[]> downloadDocument(
             @PathVariable Long ngoId,

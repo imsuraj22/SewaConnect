@@ -31,8 +31,12 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/health", "/error").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/ngos/register/**").hasAuthority("ROLE_SERVICE")
+                .requestMatchers(HttpMethod.GET, "/api/ngos/status/APPROVED").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/ngos/*/packages").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ngos/*/logo").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ngos/*/packages/*/images/*").permitAll()
+                // donation-service ban check (no user JWT on internal call)
+                .requestMatchers(HttpMethod.GET, "/api/ngos/*/item-claim-banned").permitAll()
                 .anyRequest().authenticated()
         );
         http.addFilterBefore(ngoRegisterInternalKeyAuthFilter, UsernamePasswordAuthenticationFilter.class);

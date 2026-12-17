@@ -112,6 +112,7 @@ public class UserService {
         }
         dto.setRoles(roleNames);
         dto.setActive(u.isActive());
+        dto.setVerified(u.isVerified());
         dto.setCreatedAt(u.getCreatedAt());
         dto.setUpdatedAt(u.getUpdatedAt());
         return dto;
